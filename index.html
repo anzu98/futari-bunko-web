@@ -1,0 +1,538 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ふたり文庫</title>
+<meta name="robots" content="noindex">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&family=Zen+Old+Mincho:wght@500;700&display=swap">
+<style>
+/* 図書館の現物から取る：スチール書架の棚板、背表紙の分類ラベル、日付印。左ぞろえ、8px刻み、面は平らに。 */
+:root{--paper:#ECEEEF;--card:#FBFBFA;--ink:#1C2430;--sub:#566070;--rule:#C4CAD0;--shelf:#3A4250;--stamp:#3D3A9E;--label:#F4F2EA;
+--c-book:#2E6652;--c-article:#94671B;--c-video:#A8433F;--c-audio:#2C5F92;--c-music:#84477A;--c-pdf:#636A73;
+--f-body:"BIZ UDPGothic","Hiragino Sans","Yu Gothic UI",Meiryo,sans-serif;--f-disp:"Zen Old Mincho","Hiragino Mincho ProN","Yu Mincho",serif}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--paper:#15181D;--card:#1D2128;--ink:#E7E9EC;--sub:#9DA6B2;--rule:#39404A;--shelf:#737D8B;--stamp:#ABA8FF;--label:#DDDAD0;--c-book:#3A7C65;--c-article:#A47525;--c-video:#B8524D;--c-audio:#3B73AB;--c-music:#A9669C;--c-pdf:#777E88}}
+:root[data-theme="dark"]{color-scheme:dark;--paper:#15181D;--card:#1D2128;--ink:#E7E9EC;--sub:#9DA6B2;--rule:#39404A;--shelf:#737D8B;--stamp:#ABA8FF;--label:#DDDAD0;--c-book:#3A7C65;--c-article:#A47525;--c-video:#B8524D;--c-audio:#3B73AB;--c-music:#A9669C;--c-pdf:#777E88}
+*,*::before,*::after{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.7 var(--f-body);font-variant-numeric:tabular-nums}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--stamp);outline-offset:2px}
+[hidden]{display:none!important}
+.wrap{max-width:760px;margin:0 auto;padding:16px 16px 64px}
+.t-book{--c:var(--c-book)}.t-article{--c:var(--c-article)}.t-video{--c:var(--c-video)}.t-audio{--c:var(--c-audio)}.t-music{--c:var(--c-music)}.t-pdf{--c:var(--c-pdf)}
+.btn{border:1.5px solid var(--ink);background:transparent;border-radius:3px;padding:6px 14px;min-height:40px;text-decoration:none;display:inline-flex;align-items:center}
+.btn.main{background:var(--ink);color:var(--paper)}
+.btn.quiet{border-color:var(--rule)}
+body.busy .btn{opacity:.5;pointer-events:none}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<style>
+.top{display:flex;align-items:baseline;justify-content:space-between;gap:16px}
+.top h1{font:700 28px/1.3 var(--f-disp);letter-spacing:.1em;margin:0}
+.pet{display:grid;grid-template-columns:104px 1fr;gap:16px;align-items:end;margin-top:12px;border-bottom:5px solid var(--shelf)}
+.pet svg{display:block;width:104px;height:auto;transform-origin:50% 100%}
+.pet svg.evolve{animation:evo 1.5s ease-out}
+@keyframes evo{0%{transform:scale(.55);filter:brightness(3) saturate(0)}45%{transform:scale(1.14);filter:brightness(1.8)}100%{transform:none;filter:none}}
+.p-out{stroke:var(--ink);stroke-width:1.4;stroke-linejoin:round;stroke-linecap:round}
+.p-line{fill:none;stroke:var(--ink);stroke-width:1.4;stroke-linecap:round}
+.petinfo{padding-bottom:10px;min-width:0}
+.stage{margin:0;display:flex;gap:12px;align-items:baseline;flex-wrap:wrap}
+.stage b{font:700 22px/1.3 var(--f-disp);letter-spacing:.08em}
+.stage span{font-size:12px;color:var(--sub)}
+.bar{height:10px;border:1.5px solid var(--ink);border-radius:2px;margin:6px 0;max-width:320px;background:var(--card)}
+.bar i{display:block;height:100%;background:var(--stamp);width:0}
+.petinfo p{margin:0;font-size:13px}
+.grow{display:flex;flex-wrap:wrap;gap:4px 20px;align-items:baseline;margin:8px 0 0;font-size:13px;color:var(--sub)}
+.grow b{font:700 20px/1.2 var(--f-disp);color:var(--ink);margin-left:6px}
+</style>
+<header>
+  <div class="top">
+    <h1>ふたり文庫</h1>
+    <button class="btn main" id="btnAdd" type="button">棚に入れる</button>
+  </div>
+  <div class="pet">
+    <svg id="pet" viewBox="0 0 96 84" role="img" aria-label="文庫の鳥"></svg>
+    <div class="petinfo">
+      <p class="stage"><b id="stageName">たまご</b><span id="stageNo">進化 0 / 4</span></p>
+      <div class="bar" id="bar" role="progressbar" aria-label="次の進化まで" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="barFill"></i></div>
+      <p id="nextReward">ふたりとも読んだものが増えると育つ。</p>
+    </div>
+  </div>
+  <p class="grow">
+    <span>ふたりとも<b id="nBoth">0</b></span>
+    <span>あなた<b id="nMine">0</b></span>
+    <span>相手<b id="nTheirs">0</b></span>
+  </p>
+</header>
+
+<style>
+#gate{margin-top:20px;padding:16px;background:var(--card);border-left:4px solid var(--stamp)}
+#gate p{margin:0 0 12px}
+#gate form{max-width:360px}
+.gated .tools,.gated .chips,.gated #main,.gated .grow,.gated #legend,.gated #btnAdd{display:none!important}
+.foot{margin-top:40px;font-size:12px;color:var(--sub);display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.foot button{border:0;background:transparent;text-decoration:underline;color:var(--sub);min-height:32px;padding:0}
+</style>
+<section id="gate" hidden>
+  <p id="gateMsg"></p>
+  <form id="gateForm" novalidate hidden>
+    <label class="field"><span>メールアドレス</span><input type="email" id="gEmail" autocomplete="email" inputmode="email"></label>
+    <div class="acts"><button class="btn main" type="submit">ログイン用のリンクを送る</button></div>
+  </form>
+  <div class="acts" id="gateOut" hidden><button class="btn quiet" type="button" id="btnOut2">別のメールアドレスでログインし直す</button></div>
+</section>
+
+<style>
+.note{margin:12px 0 0;padding:8px 12px;border-left:4px solid var(--stamp);background:var(--card);font-size:13px}
+.note .btn{min-height:32px;padding:2px 10px;margin-left:8px}
+.tools{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin-top:20px}
+.seg{display:inline-flex;border:1.5px solid var(--ink);border-radius:3px;overflow:hidden}
+.seg button{border:0;background:transparent;padding:6px 16px;min-height:40px}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--paper)}
+.tools select{border:1.5px solid var(--rule);background:var(--card);border-radius:3px;padding:6px 8px;min-height:40px;font-size:16px}
+.chips{display:flex;gap:6px;overflow-x:auto;margin-top:8px;padding-bottom:4px}
+.chip{flex:none;border:1.5px solid var(--rule);background:var(--card);border-radius:3px;padding:4px 10px 4px 8px;min-height:36px;display:inline-flex;align-items:center;gap:6px}
+.chip i{width:10px;height:18px;background:var(--c,var(--ink));border-radius:1px}
+.chip[aria-pressed="true"]{border-color:var(--ink);box-shadow:inset 0 -3px 0 var(--ink)}
+</style>
+<p class="note" id="status" role="status" hidden></p>
+<p class="note" id="sampleBar" hidden>見本が入っている。自分たちのものを入れ始めたら片づける。<button class="btn quiet" id="btnClear" type="button">見本を片づける</button></p>
+<div class="tools">
+  <div class="seg" role="group" aria-label="見え方">
+    <button type="button" id="vShelf" aria-pressed="true">棚</button>
+    <button type="button" id="vLedger" aria-pressed="false">台帳</button>
+  </div>
+  <label>状態 <select id="qState">
+    <option value="all">すべて</option>
+    <option value="rec">自分へのおすすめ</option>
+    <option value="loan">貸し借り中</option>
+    <option value="unread">自分はまだ</option>
+  </select></label>
+</div>
+<div class="chips" id="chips" role="group" aria-label="種類"></div>
+
+<style>
+.month{margin-top:24px}
+.month h2{font:700 16px/1.4 var(--f-disp);letter-spacing:.06em;margin:0 0 4px;display:flex;gap:12px;align-items:baseline}
+.month h2 small{font:400 12px var(--f-body);color:var(--sub);letter-spacing:0}
+.row{display:flex;flex-wrap:wrap;align-items:flex-end}
+.cell{height:176px;display:flex;align-items:flex-end;padding:0 1.5px;border-bottom:5px solid var(--shelf)}
+.row::after{content:"";flex:1;height:176px;border-bottom:5px solid var(--shelf)}
+.spine{position:relative;height:var(--h);width:var(--w);background:var(--c);color:#fff;border:0;border-radius:2px 2px 0 0;padding:8px 0 5px;display:flex;flex-direction:column;align-items:center;gap:6px}
+.spine .ttl{flex:1;min-height:0;overflow:hidden;writing-mode:vertical-rl;white-space:nowrap;font:700 13px/1.2 var(--f-disp);letter-spacing:.06em;text-align:start}
+.spine .lab{flex:none;width:calc(100% - 8px);background:var(--label);color:#1C2430;border-radius:1px;display:grid;justify-items:center;font-size:10px;line-height:1.3;padding:1px 0}
+.spine .lab b{font-weight:700}
+.spine.has-slip::before{content:"";position:absolute;top:-10px;left:6px;width:9px;height:16px;background:var(--stamp);border-radius:1px 1px 0 0}
+.spine.is-out{background:transparent;color:var(--ink);outline:1.5px dashed var(--c);outline-offset:-1.5px}
+.legend{font-size:12px;color:var(--sub);margin:12px 0 0}
+.empty{margin:32px 0;color:var(--sub)}
+.ledger{list-style:none;margin:20px 0 0;padding:0;border-top:1.5px solid var(--ink)}
+.ledger button{width:100%;text-align:left;background:transparent;border:0;border-bottom:1px solid var(--rule);padding:10px 0;display:grid;grid-template-columns:3.4em 24px 1fr;gap:2px 10px;align-items:start}
+.ledger .d{color:var(--sub);font-size:13px;padding-top:2px}
+.mark{display:inline-grid;place-items:center;width:22px;height:22px;background:var(--c);color:#fff;font-size:12px;font-weight:700;border-radius:2px;line-height:1}
+.ledger .t{font:700 15px/1.5 var(--f-disp)}
+.ledger .m{grid-column:3;font-size:12px;color:var(--sub)}
+.ledger .m em{font-style:normal;color:var(--stamp);font-weight:700}
+</style>
+<main id="main"><p class="empty">読み込んでいる。</p></main>
+<p class="legend" id="legend" hidden>背表紙の色と高さは種類。上にしおりが出ているものは相手からのおすすめ。点線は貸し借り中。ラベルの数字は日付。</p>
+<p class="foot" id="foot" hidden><span id="whoami"></span><button type="button" id="btnOut">ログアウト</button></p>
+
+</div>
+
+<style>
+dialog{border:0;padding:0;background:var(--card);color:var(--ink);width:min(100%,560px);max-width:100%;max-height:90vh;max-height:90dvh;margin:auto auto 0;border-radius:8px 8px 0 0;overflow:auto}
+@media(min-width:640px){dialog{margin:auto;border-radius:4px}}
+dialog::backdrop{background:rgb(10 14 20 / .55)}
+.sheet{padding:20px 20px 28px}
+.sheet-top{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:8px}
+.sheet-top h2{font:700 18px/1.4 var(--f-disp);letter-spacing:.06em;margin:0}
+.x{border:0;background:transparent;min-width:40px;min-height:40px;font-size:13px;color:var(--sub);text-decoration:underline}
+.d-type{display:flex;gap:8px;align-items:center;margin:0;font-size:13px;color:var(--sub)}
+.tag{border:1px solid var(--rule);border-radius:2px;padding:0 6px;font-size:11px}
+.d-title{font:700 22px/1.45 var(--f-disp);margin:8px 0 0;text-wrap:balance;overflow-wrap:anywhere}
+.d-by{margin:2px 0 0;color:var(--sub)}
+.d-links{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:12px 0 0;font-size:12px;color:var(--sub);overflow-wrap:anywhere}
+.rec{margin:16px 0 0;padding:8px 12px;border-left:4px solid var(--stamp);background:var(--paper)}
+.lines{margin:16px 0 0;border-top:1.5px solid var(--ink)}
+.lines>div{display:grid;grid-template-columns:6.5em 1fr;gap:8px;padding:8px 0;border-bottom:1px solid var(--rule);align-items:baseline}
+.lines dt{color:var(--sub);font-size:13px}
+.lines dd{margin:0;overflow-wrap:anywhere;white-space:pre-wrap}
+.stamp{display:inline-block;color:var(--stamp);border:1.5px solid currentColor;border-radius:3px;padding:0 6px;font-weight:700;font-size:13px;line-height:1.5;transform:rotate(-2deg);white-space:nowrap}
+.sub-h{font:700 15px/1.4 var(--f-disp);letter-spacing:.06em;margin:20px 0 0}
+.loans{width:100%;border-collapse:collapse;margin-top:4px;border-top:1.5px solid var(--ink)}
+.loans td{padding:8px 8px 8px 0;border-bottom:1px solid var(--rule);font-size:13px;vertical-align:baseline}
+.loans td:last-child{text-align:right;padding-right:0}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.actdate{display:flex;align-items:center;gap:8px;margin-top:20px;font-size:13px;color:var(--sub)}
+.actdate input,.field input,.field select,.field textarea{border:1.5px solid var(--rule);background:var(--paper);border-radius:3px;padding:8px 10px;font-size:16px;min-height:44px}
+.err{color:var(--c-video);font-weight:700;font-size:13px;margin:8px 0 0;min-height:1em}
+.danger{margin-top:24px;padding-top:12px;border-top:1px solid var(--rule);display:flex;gap:8px;flex-wrap:wrap}
+form{display:grid;gap:14px}
+.field{display:grid;gap:4px}
+.field>span{font-size:13px;color:var(--sub)}
+.field input,.field select,.field textarea{width:100%}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.check{display:flex;gap:10px;align-items:center;min-height:40px}
+.check input{width:20px;height:20px;accent-color:var(--stamp)}
+.hint{font-size:12px;color:var(--sub);margin:0}
+</style>
+<dialog id="dlgDetail" aria-labelledby="dTitle">
+  <div class="sheet">
+    <div class="sheet-top"><span></span><button class="x" type="button" data-close>閉じる</button></div>
+    <div id="dInfo"></div>
+    <label class="actdate" id="dDateRow">記録する日付 <input type="date" id="actDate"></label>
+    <div id="dActs"></div>
+    <p class="err" id="dErr" role="alert"></p>
+  </div>
+</dialog>
+
+<dialog id="dlgForm" aria-labelledby="formTitle">
+  <div class="sheet">
+    <div class="sheet-top"><h2 id="formTitle">棚に入れる</h2><button class="x" type="button" data-close>閉じる</button></div>
+    <form id="form" novalidate>
+      <label class="field"><span>URL（note、YouTube、Spotifyの曲やPodcast、Amazon など。なくてもいい）</span>
+        <input type="url" id="fUrl" inputmode="url" placeholder="https://" autocomplete="off"></label>
+      <div class="two">
+        <label class="field"><span>種類</span>
+          <select id="fType"><option value="book">本</option><option value="article">記事</option><option value="video">動画</option><option value="audio">音声</option><option value="music">曲</option><option value="pdf">PDF</option></select></label>
+        <label class="field"><span>日付</span><input type="date" id="fDate"></label>
+      </div>
+      <label class="field"><span>タイトル</span><input type="text" id="fTitle" autocomplete="off"></label>
+      <p class="hint">URLからタイトルは自動で取れないので、手で入れる。</p>
+      <label class="field"><span>著者・書き手・チャンネル</span><input type="text" id="fBy" autocomplete="off"></label>
+      <label class="field" id="fileRow" hidden><span>PDFなどのファイル</span><input type="file" id="fFile" accept="application/pdf,image/*"></label>
+      <label class="check" id="readRow"><input type="checkbox" id="fRead" checked> この日付で自分は読んだ（見た・聴いた）</label>
+      <label class="check"><input type="checkbox" id="fRec"> 相手にすすめる</label>
+      <label class="field"><span>すすめる理由（相手に見える）</span><input type="text" id="fRecNote" autocomplete="off"></label>
+      <label class="field"><span>メモ</span><textarea id="fMemo" rows="3"></textarea></label>
+      <p class="err" id="fErr" role="alert"></p>
+      <div class="acts"><button class="btn main" type="submit" id="btnSave">棚に入れる</button></div>
+    </form>
+  </div>
+</dialog>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script>
+<script src="backend.js"></script>
+<script>
+(function(){
+'use strict';
+var $=function(id){return document.getElementById(id)};
+var NS='http://www.w3.org/2000/svg';
+var TYPES={
+  book:{label:'本',mark:'本',h:150,w:38,verb:'読んだ'},
+  article:{label:'記事',mark:'記',h:124,w:30,verb:'読んだ'},
+  video:{label:'動画',mark:'映',h:138,w:32,verb:'見た'},
+  audio:{label:'音声',mark:'音',h:131,w:32,verb:'聴いた'},
+  music:{label:'曲',mark:'曲',h:108,w:26,verb:'聴いた'},
+  pdf:{label:'PDF',mark:'紙',h:116,w:28,verb:'読んだ'}
+};
+var STAGES=[{n:0,name:'たまご'},{n:1,name:'ひな'},{n:5,name:'わか鳥'},{n:12,name:'文鳥'},{n:20,name:'はかせ文鳥'}];
+var db=null,user=null,assets=null,me=null,canWrite=true,loaded=false,busy=false;
+var items=[],names={},asked={},fileUrls={},openId=null,editId=null,confirmDel=false;
+var view='shelf',fType='all',fState='all';
+try{var v=localStorage.getItem('futari-view');if(v==='ledger')view='ledger'}catch(e){}
+
+function h(tag,props){
+  var e=document.createElement(tag),k,v,i,c;
+  if(props)for(k in props){v=props[k];if(v==null||v===false)continue;
+    if(k==='class')e.className=v;else if(k==='text')e.textContent=v;
+    else if(k.slice(0,2)==='on')e.addEventListener(k.slice(2),v);
+    else e.setAttribute(k,v===true?'':v)}
+  for(i=2;i<arguments.length;i++){c=arguments[i];if(c==null||c===false)continue;
+    if(Array.isArray(c)){c.forEach(function(x){if(x!=null&&x!==false)e.append(x.nodeType?x:document.createTextNode(String(x)))})}
+    else e.append(c.nodeType?c:document.createTextNode(String(c)))}
+  return e}
+function s(tag,attrs){var e=document.createElementNS(NS,tag),k;for(k in attrs)e.setAttribute(k,attrs[k]);return e}
+function pad(n){return n<10?'0'+n:''+n}
+function today(){var d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())}
+function okDate(x){return typeof x==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(x)}
+function md(x){return okDate(x)?(+x.slice(5,7))+'/'+(+x.slice(8,10)):'日付なし'}
+function typeOf(it){return TYPES[it.type]?it.type:'article'}
+function readers(it){var r=it.read&&typeof it.read==='object'?it.read:{};return Object.keys(r).filter(function(k){return okDate(r[k])})}
+function loansOf(it){return Array.isArray(it.loans)?it.loans:[]}
+function openLoan(it){var l=loansOf(it),i;for(i=0;i<l.length;i++)if(l[i]&&!l[i].back)return l[i];return null}
+function lenderIsMe(l){return (l.dir==='lent')===(l.by===me)}
+function who(id){if(id&&id===me)return 'あなた';if(typeof id==='string'&&id.indexOf('sample')===0)return '見本';return names[id]||'相手'}
+function say(t){['status','dErr','fErr'].forEach(function(id){var e=$(id);e.textContent=t||'';if(id==='status')e.hidden=!t})}
+function errText(e){
+  if(e&&e.shown)return e.shown;
+  var c=e&&e.code;
+  if(c==='quota_exceeded')return '保存先がいっぱい。古いものを棚から出してから入れ直す。';
+  if(c==='invalid_argument')return '保存できなかった。書き込める権限（編集者）で開いているか確かめる。';
+  return '保存できなかった。少し待ってもう一度。'}
+function write(fn){
+  if(busy||!db)return Promise.resolve();
+  busy=true;document.body.classList.add('busy');say('');
+  return Promise.resolve().then(fn).catch(function(e){say(errText(e))}).then(function(){busy=false;document.body.classList.remove('busy')})}
+
+/* ---- 文庫の鳥（ふたりとも読んだ数で進化する） ---- */
+function drawPet(st){
+  var svg=$('pet');svg.replaceChildren();
+  function add(tag,a,fill){var e=s(tag,a);if(fill)e.style.fill=fill;svg.append(e);return e}
+  var INK='#1C2430',GREY='#B4BBC3',BELLY='#ECE9E4',CAP='#2A2F38',BEAK='#D8574F';
+  if(st===0){
+    add('ellipse',{cx:48,cy:57,rx:18,ry:24,'class':'p-out'},'#F4F2EA');
+    add('circle',{cx:41,cy:50,r:1.8},'#8C939C');add('circle',{cx:55,cy:62,r:2.2},'#8C939C');add('circle',{cx:47,cy:70,r:1.5},'#8C939C');add('circle',{cx:54,cy:44,r:1.3},'#8C939C');
+    return}
+  if(st===1){
+    add('path',{d:'M44 41 q-2 -6 -5 -8 M48 40 q0 -7 1 -10 M52 41 q3 -5 6 -7','class':'p-line'});
+    add('circle',{cx:48,cy:60,r:20,'class':'p-out'},'#CFC8BC');
+    add('path',{d:'M29 62 q-5 4 -2 9 M67 62 q5 4 2 9','class':'p-line'});
+    add('circle',{cx:41,cy:57,r:3.3},INK);add('circle',{cx:55,cy:57,r:3.3},INK);
+    add('circle',{cx:42.1,cy:55.9,r:1.1},'#fff');add('circle',{cx:56.1,cy:55.9,r:1.1},'#fff');
+    add('path',{d:'M44.5 62.5 h7 l-3.5 4.5 z','class':'p-out'},'#EBA39C');
+    add('circle',{cx:35,cy:64,r:3},'#F2B8B0');add('circle',{cx:61,cy:64,r:3},'#F2B8B0');
+    add('path',{d:'M43 80 v3 M53 80 v3','class':'p-line'});
+    return}
+  var defs=s('defs',{}),cp=s('clipPath',{id:'petClip'});cp.append(s('ellipse',{cx:48,cy:54,rx:23,ry:27}));defs.append(cp);svg.append(defs);
+  add('path',{d:'M28 64 L11 75 L29 73 Z','class':'p-out'},st>=3?CAP:GREY);
+  add('ellipse',{cx:48,cy:54,rx:23,ry:27},GREY);
+  add('ellipse',{cx:48,cy:67,rx:15,ry:14,'clip-path':'url(#petClip)'},BELLY);
+  if(st>=3){
+    add('rect',{x:20,y:20,width:56,height:29,'clip-path':'url(#petClip)'},CAP);
+    add('ellipse',{cx:34,cy:54,rx:9,ry:7,'clip-path':'url(#petClip)'},'#fff');
+    add('ellipse',{cx:62,cy:54,rx:9,ry:7,'clip-path':'url(#petClip)'},'#fff')}
+  else{add('circle',{cx:33,cy:56,r:3.6},'#F2B8B0');add('circle',{cx:63,cy:56,r:3.6},'#F2B8B0')}
+  var ol=add('ellipse',{cx:48,cy:54,rx:23,ry:27,'class':'p-out'});ol.style.fill='none';
+  var ey=st>=3?43:46;
+  [40,56].forEach(function(x){
+    var e=add('circle',{cx:x,cy:ey,r:st>=3?3.6:3.3},INK);
+    if(st>=3){e.style.stroke=BEAK;e.style.strokeWidth='1.5'}
+    add('circle',{cx:x+1.1,cy:ey-1.1,r:1.1},'#fff')});
+  add('path',{d:st>=3?'M41.5 49.5 Q48 46 54.5 49.5 L48 60 Z':'M43.5 52 h9 l-4.5 6.5 z','class':'p-out'},st>=3?BEAK:'#E58A82');
+  add('path',{d:'M42 80.5 v3 M40 83.5 h4 M54 80.5 v3 M52 83.5 h4','class':'p-line'}).style.stroke='#D98C86';
+  if(st>=4){
+    [40,56].forEach(function(x){var g=add('circle',{cx:x,cy:ey,r:6.4});g.style.fill='none';g.style.stroke='#F4F2EA';g.style.strokeWidth='1.6'});
+    var br=add('path',{d:'M46.4 '+ey+' h3.2'});br.style.stroke='#F4F2EA';br.style.strokeWidth='1.6';br.style.fill='none';
+    add('rect',{x:60,y:60,width:17,height:21,rx:1.5,transform:'rotate(9 68 70)','class':'p-out'},'var(--stamp)');
+    add('rect',{x:63,y:64,width:11,height:4,rx:.5,transform:'rotate(9 68 70)'},'#F4F2EA')}
+}
+var lastStage=-1;
+function drawGrow(){
+  var n=0,mine=0,theirs=0,i,st=0;
+  items.forEach(function(it){var r=readers(it);
+    if(me&&r.indexOf(me)>=0)mine++;
+    if(r.some(function(k){return k!==me}))theirs++;
+    if(r.length>=2)n++});
+  for(i=0;i<STAGES.length;i++)if(n>=STAGES[i].n)st=i;
+  var cur=STAGES[st],nx=STAGES[st+1],pct=nx?Math.round((n-cur.n)/(nx.n-cur.n)*100):100;
+  $('nBoth').textContent=n;$('nMine').textContent=mine;$('nTheirs').textContent=theirs;
+  $('stageName').textContent=cur.name;$('stageNo').textContent='進化 '+st+' / '+(STAGES.length-1);
+  $('barFill').style.width=pct+'%';$('bar').setAttribute('aria-valuenow',pct);
+  $('nextReward').textContent=nx?('ふたりとも読んだものが、あと'+(nx.n-n)+'つで「'+nx.name+'」に進化する。'):'いちばん上まで育った。次の姿はふたりで決める。';
+  $('pet').setAttribute('aria-label','文庫の鳥。いまは'+cur.name);
+  if(st!==lastStage){drawPet(st);lastStage=st}
+  if(loaded&&db){var seen=null;try{seen=localStorage.getItem('futari-stage')}catch(e){}
+    if(seen!==null&&st>+seen){var sv=$('pet');sv.classList.remove('evolve');void sv.getBoundingClientRect();sv.classList.add('evolve')}
+    if(seen===null||+seen!==st){try{localStorage.setItem('futari-stage',String(st))}catch(e){}}}}
+
+/* ---- 棚と台帳 ---- */
+function visible(){
+  return items.filter(function(it){
+    if(fType!=='all'&&typeOf(it)!==fType)return false;
+    if(fState==='rec')return !!it.rec&&it.addedBy!==me;
+    if(fState==='loan')return !!openLoan(it);
+    if(fState==='unread')return readers(it).indexOf(me)<0;
+    return true})
+  .sort(function(a,b){var x=String(b.date||'').localeCompare(String(a.date||''));return x||String(b.createdAt||'').localeCompare(String(a.createdAt||''))})}
+function spine(it){
+  var t=typeOf(it),T=TYPES[t],slip=!!it.rec&&it.addedBy!==me&&readers(it).indexOf(me)<0,out=!!openLoan(it);
+  var b=h('button',{type:'button','class':'spine t-'+t+(slip?' has-slip':'')+(out?' is-out':''),
+    'aria-label':T.label+'「'+(it.title||'無題')+'」'+(out?'、貸し借り中':'')+(slip?'、相手からのおすすめ':''),
+    onclick:function(){openDetail(it.id)}},
+    h('span',{'class':'ttl',text:it.title||'無題'}),
+    h('span',{'class':'lab'},h('b',{text:T.mark}),h('span',{text:okDate(it.date)?String(+it.date.slice(8,10)):'・'})));
+  b.style.setProperty('--h',T.h+'px');b.style.setProperty('--w',T.w+'px');
+  return h('div',{'class':'cell'},b)}
+function drawMain(){
+  var main=$('main'),list=visible(),groups={},keys=[];
+  $('legend').hidden=!(view==='shelf'&&list.length);
+  if(!list.length){
+    main.replaceChildren(h('p',{'class':'empty',text:!loaded?'読み込んでいる。':items.length?'この条件に合うものはまだない。':'まだ何も入っていない。「棚に入れる」から最初の1つを入れる。'}));return}
+  if(view==='ledger'){
+    main.replaceChildren(h('ul',{'class':'ledger'},list.map(function(it){
+      var t=typeOf(it),l=openLoan(it),bits=[];
+      if(it.by)bits.push(it.by);
+      bits.push(who(it.addedBy)+'が入れた');
+      var st=l?(lenderIsMe(l)?'貸している':'借りている'):(it.rec&&it.addedBy!==me?'あなたへのおすすめ':'');
+      return h('li',null,h('button',{type:'button',onclick:function(){openDetail(it.id)}},
+        h('span',{'class':'d',text:md(it.date)}),h('span',{'class':'mark t-'+t,text:TYPES[t].mark}),
+        h('span',{'class':'t',text:it.title||'無題'}),
+        h('span',{'class':'m'},bits.join('、'),st&&'　',st&&h('em',{text:st}))))})));return}
+  list.forEach(function(it){var k=okDate(it.date)?it.date.slice(0,7):'none';if(!groups[k]){groups[k]=[];keys.push(k)}groups[k].push(it)});
+  main.replaceChildren.apply(main,keys.map(function(k){
+    var title=k==='none'?'日付なし':(k.slice(0,4)+'年'+(+k.slice(5,7))+'月');
+    return h('section',{'class':'month'},h('h2',null,title,h('small',{text:groups[k].length+'点'})),h('div',{'class':'row'},groups[k].map(spine)))}))}
+function drawChips(){
+  var box=$('chips'),arr=[['all','すべて']].concat(Object.keys(TYPES).map(function(k){return [k,TYPES[k].label]}));
+  box.replaceChildren.apply(box,arr.map(function(a){
+    return h('button',{type:'button','class':'chip'+(a[0]==='all'?'':' t-'+a[0]),'aria-pressed':String(fType===a[0]),
+      onclick:function(){fType=a[0];drawChips();drawMain()}},a[0]!=='all'&&h('i'),a[1])}))}
+
+/* ---- 1点のカード ---- */
+function stamp(d){return h('span',{'class':'stamp',text:okDate(d)?d.replace(/-/g,'.'):'日付なし'})}
+function drawDetail(){
+  var dlg=$('dlgDetail'),it=null,i;
+  for(i=0;i<items.length;i++)if(items[i].id===openId)it=items[i];
+  if(!it){if(dlg.open)dlg.close();openId=null;return}
+  var t=typeOf(it),T=TYPES[t],r=readers(it),mineRead=me&&r.indexOf(me)>=0,l=openLoan(it),info=$('dInfo'),acts=$('dActs');
+  var links=[];
+  if(typeof it.url==='string'&&/^https:\/\//i.test(it.url)){var host='';try{host=new URL(it.url).hostname}catch(e){}
+    links.push(h('a',{'class':'btn',href:it.url,target:'_blank',rel:'noopener noreferrer',text:'開く'}),host)}
+  if(typeof it.assetId==='string'&&/^[\w.~:@+-]+$/.test(it.assetId))
+    {var fa=h('a',{'class':'btn',target:'_blank',rel:'noopener',text:'ファイルを開く'}),aid=it.assetId;
+     if(fileUrls[aid])fa.href=fileUrls[aid];
+     else window.Backend.fileUrl(aid).then(function(u){if(u){fileUrls[aid]=u;fa.href=u}}).catch(function(){});
+     links.push(fa,it.assetName||'')}
+  var rows=[h('div',null,h('dt',{text:'入れた人'}),h('dd',null,who(it.addedBy)+'　',stamp(it.date)))];
+  rows.push(h('div',null,h('dt',{text:'あなた'}),h('dd',null,mineRead?[stamp(it.read[me]),'　'+T.verb]:'まだ')));
+  var others=r.filter(function(k){return k!==me});
+  if(!others.length)rows.push(h('div',null,h('dt',{text:'相手'}),h('dd',{text:'まだ'})));
+  others.forEach(function(k){rows.push(h('div',null,h('dt',{text:who(k)}),h('dd',null,stamp(it.read[k]),'　'+T.verb)))});
+  if(it.memo)rows.push(h('div',null,h('dt',{text:'メモ'}),h('dd',{text:String(it.memo)})));
+  var loans=loansOf(it);
+  info.replaceChildren.apply(info,[
+    h('p',{'class':'d-type'},h('span',{'class':'mark t-'+t,text:T.mark}),T.label,it.sample&&h('span',{'class':'tag',text:'見本'})),
+    h('h2',{'class':'d-title',id:'dTitle',text:it.title||'無題'}),
+    it.by&&h('p',{'class':'d-by',text:String(it.by)}),
+    links.length&&h('p',{'class':'d-links'},links),
+    it.rec&&h('p',{'class':'rec'},(it.addedBy===me?'相手にすすめている':who(it.addedBy)+'からのおすすめ')+(it.recNote?'：'+it.recNote:'')),
+    h('dl',{'class':'lines'},rows),
+    h('h3',{'class':'sub-h',text:'貸し借り'}),
+    loans.length?h('table',{'class':'loans'},h('tbody',null,loans.map(function(x){
+      return h('tr',null,h('td',null,stamp(x.on)),h('td',{text:lenderIsMe(x)?'あなた → 相手':'相手 → あなた'}),
+        h('td',null,x.back?[stamp(x.back),' 返却']:'貸出中'))}))):h('p',{'class':'hint',text:'まだ記録はない。'})
+  ].filter(function(x){return x&&x.nodeType}));
+  $('dDateRow').hidden=!canWrite;
+  if(!canWrite){acts.replaceChildren(h('p',{'class':'hint',text:'見るだけの権限で開いている。書き込むには、持ち主に「編集者」で招待してもらう。'}));return}
+  function date(){var d=$('actDate').value;return okDate(d)?d:today()}
+  function ref(){return db.doc('items/'+it.id)}
+  var a=[];
+  if(me)a.push(h('button',{type:'button','class':'btn'+(mineRead?'':' main'),text:mineRead?T.verb+'を取り消す':'この日付で「'+T.verb+'」にする',
+    onclick:function(){var p={};p[me]=mineRead?null:date();write(function(){return ref().update({read:p})})}}));
+  if(l)a.push(h('button',{type:'button','class':'btn main',text:lenderIsMe(l)?'返ってきた':'返した',
+    onclick:function(){var d=date();write(function(){return ref().update({loans:loans.map(function(x){return x===l?{by:x.by,dir:x.dir,on:x.on,back:d}:x})})})}}));
+  else if(me)a.push(
+    h('button',{type:'button','class':'btn',text:'相手に貸した',onclick:function(){var d=date();write(function(){return ref().update({loans:loans.concat([{by:me,dir:'lent',on:d,back:null}])})})}}),
+    h('button',{type:'button','class':'btn',text:'相手から借りた',onclick:function(){var d=date();write(function(){return ref().update({loans:loans.concat([{by:me,dir:'borrowed',on:d,back:null}])})})}}));
+  var danger=confirmDel?
+    [h('button',{type:'button','class':'btn main',text:'本当に棚から出す',onclick:function(){write(function(){
+        var aid=it.assetId;return ref().delete().then(function(){confirmDel=false;if(aid&&assets)return assets.delete(aid).catch(function(){})})})}}),
+     h('button',{type:'button','class':'btn quiet',text:'やめる',onclick:function(){confirmDel=false;drawDetail()}})]:
+    [h('button',{type:'button','class':'btn quiet',text:'直す',onclick:function(){dlg.close();openForm(it)}}),
+     h('button',{type:'button','class':'btn quiet',text:'棚から出す',onclick:function(){confirmDel=true;drawDetail()}})];
+  acts.replaceChildren(h('div',{'class':'acts'},a),h('div',{'class':'danger'},danger))}
+function openDetail(id){openId=id;confirmDel=false;say('');$('actDate').value=today();drawDetail();if(openId&&!$('dlgDetail').open)$('dlgDetail').showModal()}
+
+/* ---- 入れる・直す ---- */
+function guessType(u){
+  if(/spotify\.com\/(intl-[a-z]+\/)?(track|album|playlist|artist)|music\.apple\.com|music\.youtube\.com/i.test(u))return 'music';
+  if(/youtube\.com|youtu\.be|vimeo\.com/i.test(u))return 'video';
+  if(/spotify\.com|podcasts\.apple\.com|voicy\.jp|stand\.fm|podcast/i.test(u))return 'audio';
+  if(/\.pdf(\?|#|$)/i.test(u))return 'pdf';
+  if(/amazon\.|amzn\.|booklog\.jp|honto\.jp|books\.google/i.test(u))return 'book';
+  if(/^https?:\/\//i.test(u))return 'article';
+  return ''}
+function openForm(it){
+  editId=it?it.id:null;say('');
+  $('formTitle').textContent=it?'直す':'棚に入れる';$('btnSave').textContent=it?'直して保存する':'棚に入れる';
+  $('fUrl').value=it&&it.url||'';$('fType').value=it?typeOf(it):'book';$('fDate').value=it&&okDate(it.date)?it.date:today();
+  $('fTitle').value=it&&it.title||'';$('fBy').value=it&&it.by||'';$('fMemo').value=it&&it.memo||'';
+  $('fRec').checked=!!(it&&it.rec);$('fRecNote').value=it&&it.recNote||'';$('fRead').checked=true;$('fFile').value='';
+  $('readRow').hidden=!!it||!me;$('fileRow').hidden=!assets;
+  $('dlgForm').showModal()}
+function save(){
+  var title=$('fTitle').value.trim(),url=$('fUrl').value.trim(),date=okDate($('fDate').value)?$('fDate').value:today();
+  if(!title){say('タイトルを入れる。');return}
+  if(url&&!/^https:\/\//i.test(url)){say('URLは https:// で始まるものだけ入れられる。');return}
+  var f=$('fFile').files&&$('fFile').files[0];
+  var base={type:$('fType').value,title:title,by:$('fBy').value.trim(),url:url,date:date,memo:$('fMemo').value.trim(),rec:$('fRec').checked,recNote:$('fRecNote').value.trim()};
+  write(function(){
+    var up=f&&assets?assets.upload(f).catch(function(e){throw {shown:(e&&e.message)||'ファイルを上げられなかった。'}}):Promise.resolve(null);
+    return up.then(function(a){
+      if(a){base.assetId=a.id;base.assetName=f.name}
+      if(editId)return db.doc('items/'+editId).update(base);
+      base.addedBy=me||'unknown';base.createdAt=new Date().toISOString();base.loans=[];base.read={};
+      if(me&&$('fRead').checked)base.read[me]=date;
+      return db.collection('items').add(base)
+    }).then(function(){$('form').reset();$('dlgForm').close()})})}
+
+/* ---- 全体 ---- */
+function draw(){
+  $('btnAdd').hidden=!canWrite||!db;
+  var hasSample=items.some(function(it){return it.sample});
+  $('sampleBar').hidden=!(hasSample&&canWrite);
+  $('vShelf').setAttribute('aria-pressed',String(view==='shelf'));$('vLedger').setAttribute('aria-pressed',String(view==='ledger'));
+  drawGrow();drawMain();if(openId)drawDetail()}
+function askNames(){
+  if(!user||!user.profiles)return;
+  var ids={};items.forEach(function(it){[it.addedBy].concat(readers(it),loansOf(it).map(function(x){return x&&x.by})).forEach(function(k){
+    if(typeof k==='string'&&k&&k!==me&&k.indexOf('sample')!==0&&k!=='unknown'&&!asked[k])ids[k]=1})});
+  var list=Object.keys(ids);if(!list.length)return;
+  list.forEach(function(k){asked[k]=1});
+  user.profiles(list).then(function(ps){var ch=false;list.forEach(function(k){var n=ps&&ps[k]&&ps[k].name;if(n){names[k]=n;ch=true}});if(ch)draw()}).catch(function(){})}
+function setView(v){view=v;try{localStorage.setItem('futari-view',v)}catch(e){}draw()}
+
+$('vShelf').addEventListener('click',function(){setView('shelf')});
+$('vLedger').addEventListener('click',function(){setView('ledger')});
+$('qState').addEventListener('change',function(){fState=$('qState').value;drawMain()});
+$('btnAdd').addEventListener('click',function(){openForm(null)});
+$('form').addEventListener('submit',function(e){e.preventDefault();save()});
+$('fUrl').addEventListener('input',function(){var g=guessType($('fUrl').value.trim());if(g&&!editId)$('fType').value=g});
+$('btnClear').addEventListener('click',function(){
+  var list=items.filter(function(it){return it.sample});
+  write(function(){return list.reduce(function(p,it){return p.then(function(){return db.doc('items/'+it.id).delete()})},Promise.resolve())})});
+Array.prototype.forEach.call(document.querySelectorAll('dialog'),function(d){
+  d.addEventListener('click',function(e){if(e.target===d||e.target.hasAttribute&&e.target.hasAttribute('data-close'))d.close()});
+  d.addEventListener('close',function(){if(d.id==='dlgDetail'){openId=null;confirmDel=false}})});
+
+function showGate(state,email,detail){
+  document.body.classList.add('gated');$('gate').hidden=false;
+  var m={unconfigured:'まだ保存先の設定が入っていない。config.js に Supabase の2つの値を入れると動く。',
+    signedout:'ふたりだけの棚。メールアドレスを入れると、ログイン用のリンクが届く。',
+    sent:'メールを送った。届いたリンクを、この端末で開く。',
+    notmember:(email||'このメールアドレス')+' は、ふたりの名簿に入っていない。',
+    error:'保存先につながらなかった。少し待って開き直す。'+(detail?'（'+detail+'）':'')};
+  $('gateMsg').textContent=m[state]||m.error;
+  $('gateForm').hidden=!(state==='signedout');
+  $('gateOut').hidden=!(state==='notmember')}
+function begin(email){
+  var B=window.Backend;
+  document.body.classList.remove('gated');$('gate').hidden=true;
+  $('foot').hidden=false;$('whoami').textContent=email?email+' でログイン中':'';
+  user=B.user;assets=B.assets;db=B.db;
+  Promise.all([user.id(),user.can('data.write')]).then(function(r){me=r[0]||null;canWrite=r[1]!==false;draw();askNames()});
+  var timer=setTimeout(function(){if(!loaded)say('まだ読み込めていない。電波のいい所で少し待つ。')},10000);
+  db.collection('items').onSnapshot(function(snap){
+    items=snap.docs.map(function(x){var o=Object.assign({},x.data());o.id=x.id;return o});
+    if(!loaded||$('status').textContent.indexOf('まだ読み込めて')===0)say('');
+    loaded=true;clearTimeout(timer);
+    draw();askNames()
+  },function(e){clearTimeout(timer);loaded=true;say('読み込めなかった。ページを開き直す。');draw()})}
+function start(){
+  fState=$('qState').value||'all';
+  drawChips();draw();
+  var B=window.Backend;
+  if(!B||!B.configured){loaded=true;showGate('unconfigured');draw();return}
+  $('gateForm').addEventListener('submit',function(e){
+    e.preventDefault();var em=$('gEmail').value.trim();if(!em)return;
+    $('gateMsg').textContent='送っている。';
+    B.signIn(em).then(function(){showGate('sent')}).catch(function(er){showGate('signedout');$('gateMsg').textContent=(er&&er.shown)||'メールを送れなかった。'})});
+  $('btnOut').addEventListener('click',function(){B.signOut()});
+  $('btnOut2').addEventListener('click',function(){B.signOut()});
+  B.init().then(function(r){
+    if(r.state==='ok'){begin(r.email)}else{loaded=true;showGate(r.state,r.email,r.message);draw()}
+  }).catch(function(e){loaded=true;showGate('error','',e&&e.message);draw()})}
+start();
+})();
+</script>
+</body>
+</html>
