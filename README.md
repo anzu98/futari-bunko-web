@@ -18,6 +18,7 @@
 | `backend.js` | 保存先（Supabase）につなぐ部分。ログイン、棚の中身、ファイル |
 | `config.js` | 保存先の行き先。Supabaseの2つの値を入れる |
 | `supabase/schema.sql` | Supabase側の準備。表、名簿、読み書きの決まり |
+| `vendor/` | Supabaseにつなぐための部品（supabase-js 2.121.0）。版を固定して同梱している |
 
 ## 動かすまで
 
@@ -40,6 +41,5 @@ Claudeにこのリポジトリをつないで、やりたいことを言葉で�
 ## 注意
 
 - このリポジトリは公開されている。メールアドレスなど個人の情報は、どのファイルにも書かない。
-
 - `config.js` に入れてよいのは Publishable key（または anon public key）だけ。`secret` や `service_role` の鍵は入れない。
 - 無料枠のSupabaseは、しばらく使わないと止まる。止まっていたらSupabaseの画面から起こす。
